@@ -1,0 +1,24 @@
+actions:
+  - name: sendMessage
+    definition:
+      kind: synchronous
+      handler: '{{N8N_SEND_MESSAGE_WEBHOOK_URL}}'
+      forward_client_headers: true
+      headers: []
+      request_transform:
+        template_engine: Kriti
+        body: |
+          {"input": {{$body.input}}, "session_variables": {{$session_variables}} }
+        version: 2
+        template_enabled: true
+    permissions:
+      - role: user
+custom_types:
+  enums: []
+  input_objects: []
+  objects:
+    - name: SendMessageOutput
+      fields:
+        - name: reply
+          type: String!
+  scalars: []

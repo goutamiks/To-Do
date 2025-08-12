@@ -1,0 +1,20 @@
+version: 3
+sources:
+  - name: default
+    kind: postgres
+    configuration: {}
+    tables: []
+actions:
+  kind: synchronous
+  actions:
+    - name: sendMessage
+      definition:
+        kind: synchronous
+        handler: '{{N8N_SEND_MESSAGE_WEBHOOK_URL}}'
+        forward_client_headers: true
+  custom_types:
+    objects:
+      - name: SendMessageOutput
+        fields:
+          - name: reply
+            type: String!

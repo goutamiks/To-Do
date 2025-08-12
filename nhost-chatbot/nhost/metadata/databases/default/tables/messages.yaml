@@ -1,0 +1,43 @@
+table:
+  name: messages
+  schema: public
+object_relationships:
+  - name: chat
+    using:
+      foreign_key_constraint_on: chat_id
+select_permissions:
+  - role: user
+    permission:
+      columns: ['id','chat_id','user_id','role','content','created_at']
+      filter:
+        chat:
+          user_id:
+            _eq: X-Hasura-User-Id
+      allow_aggregations: true
+insert_permissions:
+  - role: user
+    permission:
+      check:
+        chat:
+          user_id:
+            _eq: X-Hasura-User-Id
+      set:
+        user_id: x-hasura-User-Id
+      columns: ['chat_id','role','content']
+update_permissions:
+  - role: user
+    permission:
+      columns: ['content']
+      filter:
+        chat:
+          user_id:
+            _eq: X-Hasura-User-Id
+      check: {}
+      set: {}
+delete_permissions:
+  - role: user
+    permission:
+      filter:
+        chat:
+          user_id:
+            _eq: X-Hasura-User-Id
