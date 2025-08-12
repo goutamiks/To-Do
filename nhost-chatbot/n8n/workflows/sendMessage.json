@@ -1,0 +1,125 @@
+{
+  "name": "Hasura sendMessage Action",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "send-message",
+        "options": {
+          "response": {
+            "response": "={{$json.reply}}"
+          }
+        }
+      },
+      "id": "Webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const input = $json.input;\nconst session = $json.session_variables || {};\nreturn [{ input, session }];"
+      },
+      "id": "Prep",
+      "name": "Prep",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.HASURA_GRAPHQL_ENDPOINT}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {},
+        "jsonParameters": true,
+        "headerParametersJson": "={\"Content-Type\":\"application/json\",\"x-hasura-role\":\"user\",\"x-hasura-user-id\":{{$json.session['x-hasura-user-id']}}}",
+        "queryParametersJson": "",
+        "bodyParametersJson": "={\"query\":\"query($chatId: uuid!){ chats_by_pk(id:$chatId){ id user_id } }\",\"variables\":{\"chatId\":{{$json.input.chat_id}}}}"
+      },
+      "id": "CheckChat",
+      "name": "Check Chat Ownership",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const res = items[0].json;\nconst chat = res.data && res.data.chats_by_pk;\nif (!chat) { throw new Error('Chat not found'); }\nreturn items;"
+      },
+      "id": "EnsureChat",
+      "name": "Ensure Chat",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openrouter.ai/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "options": {},
+        "jsonParameters": true,
+        "headerParametersJson": "={\"Content-Type\":\"application/json\"}",
+        "bodyParametersJson": "={\"model\":\"openrouter/auto\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant.\"},{\"role\":\"user\",\"content\":{{$json.input.content}}}]}"
+      },
+      "id": "OpenRouter",
+      "name": "OpenRouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1140, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const choice = $json.choices && $json.choices[0];\nconst reply = choice && (choice.message?.content || choice.text) || '';\nreturn [{ json: { reply } }];"
+      },
+      "id": "ExtractReply",
+      "name": "Extract Reply",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [1360, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.HASURA_GRAPHQL_ENDPOINT}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {},
+        "jsonParameters": true,
+        "headerParametersJson": "={\"Content-Type\":\"application/json\",\"x-hasura-role\":\"user\",\"x-hasura-user-id\":{{$json.session['x-hasura-user-id']}}}",
+        "bodyParametersJson": "={\"query\":\"mutation($chatId: uuid!, $content: String!){ insert_messages_one(object:{chat_id:$chatId, role:\\\"assistant\\\", content:$content}){ id } }\",\"variables\":{\"chatId\":{{$json.input.chat_id}},\"content\":{{$json.reply}}}}"
+      },
+      "id": "SaveAssistant",
+      "name": "Save Assistant Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1580, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{ json: { reply: $json.reply } }];"
+      },
+      "id": "Respond",
+      "name": "Respond",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [1820, 300]
+    }
+  ],
+  "connections": {
+    "Prep": { "main": [[{ "node": "Check Chat Ownership", "type": "main", "index": 0 }]] },
+    "Webhook": { "main": [[{ "node": "Prep", "type": "main", "index": 0 }]] },
+    "Check Chat Ownership": { "main": [[{ "node": "Ensure Chat", "type": "main", "index": 0 }]] },
+    "Ensure Chat": { "main": [[{ "node": "OpenRouter", "type": "main", "index": 0 }]] },
+    "OpenRouter": { "main": [[{ "node": "Extract Reply", "type": "main", "index": 0 }]] },
+    "Extract Reply": { "main": [[{ "node": "Save Assistant Message", "type": "main", "index": 0 }]] },
+    "Save Assistant Message": { "main": [[{ "node": "Respond", "type": "main", "index": 0 }]] }
+  },
+  "settings": {},
+  "staticData": {},
+  "pinData": {},
+  "meta": {
+    "instanceId": ""
+  }
+}

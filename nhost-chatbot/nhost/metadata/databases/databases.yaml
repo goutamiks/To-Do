@@ -1,0 +1,9 @@
+version: 3
+databases:
+  - name: default
+    kind: postgres
+    configuration:
+      connection_info: {}
+    tables:
+      - !include default/tables/chats.yaml
+      - !include default/tables/messages.yaml
